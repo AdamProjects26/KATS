@@ -1,5 +1,16 @@
 [
   {
+    "id": "dd41628c-68e1-4670-b626-d12753574597",
+    "title": "Announcement",
+    "author": "Alerts",
+    "author_id": "be56a340-fc6f-4d06-85de-28c934c1506f",
+    "avatar": "",
+    "content": "@​Videos alonis. just posted: **will be releasing 2027**\nhttps://www.youtube.com/shorts/ZPKjMZADE_4",
+    "images": [],
+    "created_at": "2026-12-18T00:59:00.2242+00:00",
+    "source": "yapin"
+  },
+  {
     "id": "64e53ed6-0a03-4ee8-9fbf-cff39f6dad05",
     "title": "Announcement",
     "author": "alonis.",
@@ -8,17 +19,6 @@
     "content": "<@&008db792-1684-4627-a337-9fa32358a7a4> took the latest video down bc there was a copyright on it! it's my song 💀",
     "images": [],
     "created_at": "2026-12-17T22:58:25.271023+00:00",
-    "source": "yapin"
-  },
-  {
-    "id": "6c6e893e-b3c7-487d-8f75-585fb2b532d8",
-    "title": "Announcement",
-    "author": "alonis.",
-    "author_id": "3b92b5a9-8291-4715-80e4-26644f610387",
-    "avatar": "alonis.png",
-    "content": "<@&578268bb-1278-4746-9278-2fc66e766e3f>",
-    "images": [],
-    "created_at": "2026-12-17T22:56:40.409191+00:00",
     "source": "yapin"
   },
   {
@@ -148,7 +148,7 @@
     "author": "alonis.",
     "author_id": "3b92b5a9-8291-4715-80e4-26644f610387",
     "avatar": "alonis.png",
-    "content": "<@&008db792-1684-4627-a337-9fa32358a7a4> idk when i'll be closing the applications but what i'm definitely planning to do is to end it sometime after xmas. a little late xmas surprise.",
+    "content": "<@&008db792-1684-4627-a337-9fa32358a7a4> idk when i'll be closing the applications but what i'm definitely planning to do is to end it sometime after xmas. a little late xmas surprise.\n\nand the black kat event will end in 5 days! all the participants will be given the <@&f2766fa4-eb7d-47a6-86bd-0168df35877d> role while the winner gets the <@&a31c7aa6-96ac-4182-8c62-f94f8b33b16a> role and a few more things",
     "images": [],
     "created_at": "2026-12-15T06:25:35.119771+00:00",
     "source": "yapin"
