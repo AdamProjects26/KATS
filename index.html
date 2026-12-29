@@ -944,7 +944,7 @@
     <script>
         // Edit these two values to update the server information shown on the page.
         const serverInfo = {
-            peopleInServer: 282,
+            peopleInServer: 119,
             serverMade: '08.11.2026'
         };
 
@@ -1165,12 +1165,13 @@
           <button id="exportOptJPG">JPEG Image</button>
           <button id="exportOptWEBP">WEBP Image</button>
           <div class="popout-title" style="margin-top:4px;">Project</div>
+          <input type="text" class="project-name" id="projectNameInput" maxlength="60" placeholder="Project name" value="My Project">
           <button id="saveKatBtn">Save .kat</button>
           <button id="importKatBtn">Import .kat</button>
           <button class="popout-cancel" id="exportCancel">Cancel</button>
         </div>
       </div>
-      <input type="file" id="importKatFile" accept=".kat,application/json" hidden>
+      <input type="file" id="importKatFile" hidden>
       <button class="help-btn" id="shortcutsBtn" title="Keyboard shortcuts">?</button>
     </div>
   </header>
@@ -1380,12 +1381,13 @@
           <button id="exportOptJPG">JPEG Image</button>
           <button id="exportOptWEBP">WEBP Image</button>
           <div class="popout-title" style="margin-top:4px;">Project</div>
+          <input type="text" class="project-name" id="projectNameInput" maxlength="60" placeholder="Project name" value="My Project">
           <button id="saveKatBtn">Save .kat</button>
           <button id="importKatBtn">Import .kat</button>
           <button class="popout-cancel" id="exportCancel">Cancel</button>
         </div>
       </div>
-      <input type="file" id="importKatFile" accept=".kat,application/json" hidden>
+      <input type="file" id="importKatFile" hidden>
       <button class="help-btn" id="shortcutsBtn" title="Keyboard shortcuts">?</button>
     </div>
   </header>
@@ -2347,6 +2349,13 @@ kbd {
 :root[data-theme="light"] .home-note { color: #5c4b43; }
 :root[data-theme="light"] .presets-popout { background: #fdfdfe; border-color: #e6bfa8; box-shadow: 0 12px 30px rgba(43,33,28,0.18); }
 
+.project-name {
+  width: 100%; padding: 7px 8px; border-radius: 6px; margin-bottom: 2px;
+  background: #18181f; color: var(--text); border: 1px solid var(--line2);
+  font-size: 0.82rem; font-weight: 600;
+}
+:root[data-theme="light"] .project-name { background: #fff; color: #2b211c; border-color: #e6bfa8; }
+
 .theme-toggle { display: inline-flex; align-items: center; gap: 6px; }
 .brand-icon {
   width: 34px; height: 34px; border-radius: 8px; object-fit: contain;
@@ -2435,6 +2444,14 @@ kbd {
     const a = document.createElement('a');
     a.href = dataUrl; a.download = filename;
     document.body.appendChild(a); a.click(); a.remove();
+  }
+  function loadImage(src) {
+    return new Promise((resolve, reject) => {
+      const img = new Image();
+      img.onload = () => resolve(img);
+      img.onerror = () => reject(new Error('Could not load image data'));
+      img.src = src;
+    });
   }
 
   const _globalCleanups = [];
@@ -3681,10 +3698,16 @@ kbd {
     }
   }
   // ---------- .kat project save / import ----------
+  function getProjectName() {
+    const el = $('projectNameInput');
+    const name = el ? String(el.value || '').trim() : '';
+    return (name || 'KAT ART').replace(/[\\/:*?"<>|]/g, '-').slice(0, 60);
+  }
   function katSnapshot() {
     return {
       format: 'kat',
       version: 1,
+      name: getProjectName(),
       width: state.width,
       height: state.height,
       fps: state.fps || 8,
@@ -3700,17 +3723,26 @@ kbd {
     };
   }
   function saveKat() {
+    const name = getProjectName();
     const data = JSON.stringify(katSnapshot());
-    downloadBlob(new Blob([data], {type: 'application/json'}), 'kat.kat');
-    showToast('Saved .kat');
+    // application/octet-stream stops phones from renaming .kat to .kat.json
+    downloadBlob(new Blob([data], {type: 'application/octet-stream'}), name + '.kat');
+    showToast('Saved ' + name + '.kat');
   }
   async function importKat(file) {
     if (!file) return;
     try {
       const text = await file.text();
       const obj = JSON.parse(text);
-      if (obj.format !== 'kat' || !Array.isArray(obj.frames) || !obj.frames.length) throw new Error('Invalid .kat file');
+      const validFormat = obj.format === 'kat' || obj.format === 'kat-art' || (!obj.format && Array.isArray(obj.frames));
+      if (!validFormat) throw new Error('Not a .kat project file');
+      if (!Array.isArray(obj.frames) || !obj.frames.length) throw new Error('No frames in .kat file');
       pushUndo();
+      const nameInput = $('projectNameInput');
+      if (nameInput) {
+        const importedName = obj.name || String(file.name || '').replace(/\.kat\.json$|\.kat$|\.json$/i, '');
+        nameInput.value = importedName.slice(0, 60);
+      }
       state.width = clamp(parseInt(obj.width,10)||512, 32, 4096);
       state.height = clamp(parseInt(obj.height,10)||512, 32, 4096);
       state.fps = clamp(parseInt(obj.fps,10)||8, 1, 120);
@@ -3743,9 +3775,9 @@ kbd {
       state.selection = null;
       state.clipboard = null;
       rebuildStage(); renderAll(); zoomReset(); initSelectionUI(); syncHistoryButtons();
-      showToast('Imported .kat');
+      showToast('Imported ' + (getProjectName() || '.kat'));
     } catch (err) {
-      showToast('Could not import .kat');
+      showToast('Could not import .kat: ' + (err && err.message ? err.message : 'unreadable file'));
     }
   }
   function setExportNote(msg) {

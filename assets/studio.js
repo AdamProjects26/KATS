@@ -37,6 +37,14 @@
     a.href = dataUrl; a.download = filename;
     document.body.appendChild(a); a.click(); a.remove();
   }
+  function loadImage(src) {
+    return new Promise((resolve, reject) => {
+      const img = new Image();
+      img.onload = () => resolve(img);
+      img.onerror = () => reject(new Error('Could not load image data'));
+      img.src = src;
+    });
+  }
 
   const _globalCleanups = [];
   function listenGlobal(target, evt, fn, opts) {
@@ -1282,10 +1290,16 @@
     }
   }
   // ---------- .kat project save / import ----------
+  function getProjectName() {
+    const el = $('projectNameInput');
+    const name = el ? String(el.value || '').trim() : '';
+    return (name || 'KAT ART').replace(/[\\/:*?"<>|]/g, '-').slice(0, 60);
+  }
   function katSnapshot() {
     return {
       format: 'kat',
       version: 1,
+      name: getProjectName(),
       width: state.width,
       height: state.height,
       fps: state.fps || 8,
@@ -1301,17 +1315,26 @@
     };
   }
   function saveKat() {
+    const name = getProjectName();
     const data = JSON.stringify(katSnapshot());
-    downloadBlob(new Blob([data], {type: 'application/json'}), 'kat.kat');
-    showToast('Saved .kat');
+    // application/octet-stream stops phones from renaming .kat to .kat.json
+    downloadBlob(new Blob([data], {type: 'application/octet-stream'}), name + '.kat');
+    showToast('Saved ' + name + '.kat');
   }
   async function importKat(file) {
     if (!file) return;
     try {
       const text = await file.text();
       const obj = JSON.parse(text);
-      if (obj.format !== 'kat' || !Array.isArray(obj.frames) || !obj.frames.length) throw new Error('Invalid .kat file');
+      const validFormat = obj.format === 'kat' || obj.format === 'kat-art' || (!obj.format && Array.isArray(obj.frames));
+      if (!validFormat) throw new Error('Not a .kat project file');
+      if (!Array.isArray(obj.frames) || !obj.frames.length) throw new Error('No frames in .kat file');
       pushUndo();
+      const nameInput = $('projectNameInput');
+      if (nameInput) {
+        const importedName = obj.name || String(file.name || '').replace(/\.kat\.json$|\.kat$|\.json$/i, '');
+        nameInput.value = importedName.slice(0, 60);
+      }
       state.width = clamp(parseInt(obj.width,10)||512, 32, 4096);
       state.height = clamp(parseInt(obj.height,10)||512, 32, 4096);
       state.fps = clamp(parseInt(obj.fps,10)||8, 1, 120);
@@ -1344,9 +1367,9 @@
       state.selection = null;
       state.clipboard = null;
       rebuildStage(); renderAll(); zoomReset(); initSelectionUI(); syncHistoryButtons();
-      showToast('Imported .kat');
+      showToast('Imported ' + (getProjectName() || '.kat'));
     } catch (err) {
-      showToast('Could not import .kat');
+      showToast('Could not import .kat: ' + (err && err.message ? err.message : 'unreadable file'));
     }
   }
   function setExportNote(msg) {

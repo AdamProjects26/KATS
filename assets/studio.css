@@ -617,6 +617,13 @@ kbd {
 :root[data-theme="light"] .home-note { color: #5c4b43; }
 :root[data-theme="light"] .presets-popout { background: #fdfdfe; border-color: #e6bfa8; box-shadow: 0 12px 30px rgba(43,33,28,0.18); }
 
+.project-name {
+  width: 100%; padding: 7px 8px; border-radius: 6px; margin-bottom: 2px;
+  background: #18181f; color: var(--text); border: 1px solid var(--line2);
+  font-size: 0.82rem; font-weight: 600;
+}
+:root[data-theme="light"] .project-name { background: #fff; color: #2b211c; border-color: #e6bfa8; }
+
 .theme-toggle { display: inline-flex; align-items: center; gap: 6px; }
 .brand-icon {
   width: 34px; height: 34px; border-radius: 8px; object-fit: contain;
