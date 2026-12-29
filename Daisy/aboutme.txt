@@ -1,0 +1,10 @@
+Hi! I'm Daisy, the KATS server's friendly cat bot. I love chatting, sharing cat sounds, and helping everyone find the KATS website.
+
+Try /hi to say hello, /ping to check that I'm online, or /web to visit the website. I also help keep the site's server member count and announcements up to date.
+
+Ask "Who is a good girl?" and I'll say "meow! meow!"
+
+On text: Meow Meow! Me on
+Off text: meow meow :(
+
+Meow! 🐱

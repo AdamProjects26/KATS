@@ -5,6 +5,12 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>KATS!</title>
     <link rel="icon" type="image/png" href="favicon.png">
+    <script>
+        (function(){ try {
+            var t = localStorage.getItem('kats-theme') || localStorage.getItem('katart_theme');
+            if (t === 'dark') document.documentElement.setAttribute('data-theme', 'dark');
+        } catch(e){} })();
+    </script>
     <!-- Handwriting font + clean readable font -->
     <link rel="preconnect" href="https://googleapis.com">
     <link rel="preconnect" href="https://gstatic.com" crossorigin>
@@ -48,12 +54,29 @@
             transition: background-color 0.25s ease, color 0.25s ease;
         }
 
-        /* Top-Right Dark / Light Toggle Button */
+        /* Unified KATS navigation */
+        .kat-nav {
+            position: sticky; top: 0; z-index: 100;
+            display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px;
+            padding: 10px 18px; background: var(--surface); border-bottom: 2px solid var(--accent);
+            box-shadow: 0 4px 16px rgba(0,0,0,0.12);
+        }
+        .kat-nav-brand {
+            display: flex; align-items: center; gap: 8px; text-decoration: none;
+            color: var(--accent); font-family: 'Caveat', cursive, sans-serif; font-size: 1.7rem; font-weight: 700;
+        }
+        .kat-nav-brand img { width: 34px; height: 34px; border-radius: 8px; object-fit: contain; }
+        .kat-nav-links { display: flex; flex-wrap: wrap; gap: 6px; }
+        .kat-nav-links a {
+            display: inline-flex; align-items: center; text-decoration: none; color: var(--text-primary);
+            font-weight: 800; font-size: .86rem; padding: 7px 12px; border-radius: 999px;
+            border: 1px solid transparent; min-height: 36px;
+        }
+        .kat-nav-links a:hover, .kat-nav-links a.active { background: var(--surface-soft); color: var(--accent); border-color: var(--accent); }
+        .kat-nav .theme-toggle { position: static; }
+
+        /* Dark / Light Toggle Button */
         .theme-toggle {
-            position: fixed;
-            top: 1.25rem;
-            right: 1.25rem;
-            z-index: 100;
             background-color: var(--surface);
             color: var(--accent);
             border: 2px solid rgba(0, 0, 0, 0.08);
@@ -130,6 +153,21 @@
         .join-btn:hover {
             transform: translateY(-3px) scale(1.03);
             box-shadow: 0 10px 25px rgba(0, 0, 0, 0.2);
+        }
+        .hero-actions { display: flex; flex-wrap: wrap; gap: 14px; justify-content: center; align-items: center; }
+        .kat-art-btn {
+            display: inline-flex; align-items: center; gap: 9px;
+            background-color: var(--surface); color: var(--accent);
+            font-family: 'Caveat', cursive, sans-serif; text-decoration: none;
+            font-size: 2rem; font-weight: 700; padding: 0.62rem 2rem;
+            border: 2px solid var(--surface); border-radius: 9999px; cursor: pointer;
+            box-shadow: 0 6px 20px rgba(0, 0, 0, 0.14);
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+        }
+        .kat-art-btn:hover { transform: translateY(-3px) scale(1.03); box-shadow: 0 10px 25px rgba(0, 0, 0, 0.2); }
+        .kat-art-btn .beta-tag {
+            font-family: 'Nunito', sans-serif; font-size: .62rem; font-weight: 900; letter-spacing: 1px;
+            background: var(--accent); color: #fff; padding: 4px 8px; border-radius: 999px;
         }
         .scroll-hint {
             position: absolute;
@@ -624,12 +662,26 @@
     </style>
 </head>
 <body>
-    <button id="themeBtn" class="theme-toggle" aria-label="Toggle dark or light mode">🌙 Dark</button>
+    <header class="kat-nav">
+        <a class="kat-nav-brand" href="./"><img src="banner.webp" data-light="banner.webp" data-dark="dark.png" alt="KATS cat logo"> KATS!</a>
+        <nav class="kat-nav-links" aria-label="Main navigation">
+            <a class="active" href="./">Home</a>
+            <a href="kat-art/home/">KAT ART</a>
+            <a href="kat-art/art/">Art</a>
+            <a href="kat-art/animation/">Animation</a>
+            <a href="kat-art/about/">About</a>
+            <a href="https://yapin.gg/invite/KATS" target="_blank" rel="noopener noreferrer">Join /kats ↗</a>
+        </nav>
+        <button id="themeBtn" class="theme-toggle" aria-label="Toggle dark or light mode">Light</button>
+    </header>
 
     <section class="hero">
         <button id="catLogo" class="logo" type="button" aria-label="KATS cat logo. Double-click for cat fun facts." title="Double-click for cat fun facts"></button>
         <h1>KATS!</h1>
-        <a href="https://yapin.gg/invite/KATS" target="_blank" rel="noopener noreferrer" class="join-btn">Join /kats</a>
+        <div class="hero-actions">
+            <a href="https://yapin.gg/invite/KATS" target="_blank" rel="noopener noreferrer" class="join-btn">Join /kats</a>
+            <button type="button" class="kat-art-btn" data-kat-beta>KAT ART <span class="beta-tag">BETA</span></button>
+        </div>
         <a href="#about" class="scroll-hint">Scroll down for info, rules &amp; FAQ ↓</a>
     </section>
 
@@ -887,7 +939,7 @@
     <script>
         // Edit these two values to update the server information shown on the page.
         const serverInfo = {
-            peopleInServer: 282,
+            peopleInServer: 119,
             serverMade: '08.11.2026'
         };
 
@@ -1002,18 +1054,24 @@
             if (!isOpen) loadAnnouncements();
         });
 
-        if (localStorage.getItem('kats-theme') === 'dark') {
-            body.classList.add('dark-mode');
-            themeBtn.textContent = '☀️ Light';
+        function applyTheme(isDark) {
+            body.classList.toggle('dark-mode', isDark);
+            document.documentElement.setAttribute('data-theme', isDark ? 'dark' : 'light');
+            themeBtn.textContent = isDark ? 'Light' : 'Dark';
+            document.querySelectorAll('img[data-light]').forEach(img => {
+                img.src = isDark ? img.dataset.dark : img.dataset.light;
+            });
         }
+        applyTheme(localStorage.getItem('kats-theme') === 'dark');
 
         themeBtn.addEventListener('click', () => {
-            body.classList.toggle('dark-mode');
-            const isDark = body.classList.contains('dark-mode');
-            themeBtn.textContent = isDark ? '☀️ Light' : '🌙 Dark';
+            const isDark = !body.classList.contains('dark-mode');
+            applyTheme(isDark);
             localStorage.setItem('kats-theme', isDark ? 'dark' : 'light');
+            localStorage.setItem('katart_theme', isDark ? 'dark' : 'light');
         });
     </script>
+    <script src="assets/feedback.js"></script>
 </body>
 </html>
 
