@@ -58,8 +58,10 @@
   const state = {
     mode: MODE,
     tool: 'brush',
+    brush: 'round',
     brushSize: 10,
     brushOpacity: 1,
+    brushFlow: 1,
     color: '#ff6b6b',
     textFont: 'handwriting',
     textSize: 36,
@@ -407,6 +409,9 @@
     if (vp) vp.classList.toggle('pannable', t === 'pan' || state.spaceDown);
     const ts = $('textSettings');
     if (ts) ts.hidden = (t !== 'text');
+    const bs = $('brushSettings');
+    if (bs) bs.hidden = !(t === 'brush' || t === 'eraser');
+    updateBrushPreview();
     overlay.style.cursor = (t === 'pan' || state.spaceDown) ? 'grab'
       : (t === 'eyedropper' ? 'copy' : (t === 'text' ? 'text' : 'crosshair'));
     if (t === 'text') {
@@ -420,16 +425,31 @@
     state.brushSize = clamp(parseInt(v,10)||1, 1, 200);
     $('brushSize').value = state.brushSize;
     $('brushSizeVal').textContent = state.brushSize + ' px';
+    updateBrushPreview();
   }
   function setBrushOpacity(v) {
     state.brushOpacity = clamp(parseInt(v,10)||100, 1, 100) / 100;
     $('brushOpacity').value = Math.round(state.brushOpacity * 100);
     $('brushOpacityVal').textContent = Math.round(state.brushOpacity * 100) + '%';
+    updateBrushPreview();
+  }
+  function setBrushType(t) {
+    if (!BRUSH_IDS.includes(t)) t = 'round';
+    state.brush = t;
+    const sel = $('brushType'); if (sel) sel.value = t;
+    updateBrushPreview();
+  }
+  function setBrushFlow(v) {
+    state.brushFlow = clamp(parseInt(v,10)||100, 5, 100) / 100;
+    const inp = $('brushFlow'); if (inp) inp.value = Math.round(state.brushFlow * 100);
+    const val = $('brushFlowVal'); if (val) val.textContent = Math.round(state.brushFlow * 100) + '%';
+    updateBrushPreview();
   }
   function setColor(hex) {
     state.color = hex;
     const p = $('colorPicker'); if (p) p.value = hex;
     if (state.textEditor) drawTextPreview();
+    updateBrushPreview();
   }
 
   function drawDot(ctx, x, y) {
@@ -452,6 +472,136 @@
     ctx.globalCompositeOperation = state.tool === 'eraser' ? 'destination-out' : 'source-over';
     ctx.beginPath(); ctx.moveTo(x0,y0); ctx.lineTo(x1,y1); ctx.stroke();
     ctx.restore();
+  }
+
+  // ---------- Brushes: round, soft glow, spray, chalk, pencil, calligraphy ----------
+  const BRUSH_IDS = ['round', 'soft', 'spray', 'chalk', 'pencil', 'calligraphy'];
+  const _chalkCache = new Map();
+  function chalkStamp(color) {
+    if (_chalkCache.has(color)) return _chalkCache.get(color);
+    const S = 64, cx = S / 2, cy = S / 2, r = S / 2 - 1;
+    const c = document.createElement('canvas'); c.width = c.height = S;
+    const sc = c.getContext('2d');
+    const img = sc.createImageData(S, S);
+    const rgba = hexToRgba(color, 1);
+    let seed = 2166136261;
+    const rand = () => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 4294967296; };
+    for (let py = 0; py < S; py++) {
+      for (let px = 0; px < S; px++) {
+        const d = Math.hypot(px - cx, py - cy) / r;
+        if (d > 1) continue;
+        const grain = rand();
+        if (grain < 0.16 + 0.28 * d) continue;
+        const a = clamp((1 - Math.pow(d, 1.4)) * (0.45 + 0.55 * grain) * 255, 0, 255);
+        const i = (py * S + px) * 4;
+        img.data[i] = rgba.r; img.data[i+1] = rgba.g; img.data[i+2] = rgba.b; img.data[i+3] = a;
+      }
+    }
+    sc.putImageData(img, 0, 0);
+    if (_chalkCache.size > 24) _chalkCache.delete(_chalkCache.keys().next().value);
+    _chalkCache.set(color, c);
+    return c;
+  }
+  function paintSegment(ctx, x0, y0, x1, y1, opts = {}) {
+    const brush = opts.brush || state.brush;
+    const size = clamp(opts.size ?? state.brushSize, 1, 200);
+    const opacity = opts.opacity ?? state.brushOpacity;
+    const flow = opts.flow ?? state.brushFlow;
+    const eraser = opts.eraser ?? (state.tool === 'eraser');
+    const color = eraser ? '#000000' : (opts.color || state.color);
+    const rgba = hexToRgba(color, 1);
+    const withAlpha = (a) => `rgba(${rgba.r},${rgba.g},${rgba.b},${a})`;
+    const radius = size / 2;
+    const dist = Math.hypot(x1 - x0, y1 - y0);
+
+    ctx.save();
+    ctx.globalCompositeOperation = eraser ? 'destination-out' : 'source-over';
+    if (brush === 'round') {
+      ctx.globalAlpha = opacity;
+      ctx.fillStyle = color; ctx.strokeStyle = color;
+      ctx.lineWidth = size; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+      ctx.beginPath();
+      if (dist < 0.5) { ctx.arc(x1, y1, radius, 0, Math.PI * 2); ctx.fill(); }
+      else { ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke(); }
+      ctx.restore();
+      return;
+    }
+    if (brush === 'pencil') {
+      ctx.globalAlpha = opacity * (0.35 + 0.65 * flow) * 0.7;
+      ctx.strokeStyle = color; ctx.fillStyle = color;
+      ctx.lineWidth = Math.max(1, size * 0.3); ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
+      const steps = Math.max(1, Math.ceil(dist / Math.max(1, size * 0.18)));
+      for (let i = 0; i <= steps; i++) {
+        const t = steps ? i / steps : 0;
+        const px = x0 + (x1 - x0) * t, py = y0 + (y1 - y0) * t;
+        const grains = Math.max(2, Math.round(size * 0.7 * flow));
+        for (let g = 0; g < grains; g++) {
+          const a = Math.random() * Math.PI * 2;
+          const d = Math.random() * radius;
+          ctx.globalAlpha = opacity * flow * (0.25 + Math.random() * 0.5);
+          ctx.fillRect(px + Math.cos(a) * d, py + Math.sin(a) * d, 0.8 + Math.random(), 0.8 + Math.random());
+        }
+      }
+      ctx.restore();
+      return;
+    }
+    const spacing = brush === 'soft' ? Math.max(1, size * 0.16)
+      : brush === 'spray' ? Math.max(1, size * 0.3)
+      : brush === 'chalk' ? Math.max(1, size * 0.2)
+      : Math.max(1, size * 0.14);
+    const steps = Math.max(1, Math.ceil(dist / spacing));
+    for (let i = 0; i <= steps; i++) {
+      const t = steps ? i / steps : 0;
+      const x = x0 + (x1 - x0) * t, y = y0 + (y1 - y0) * t;
+      if (brush === 'soft') {
+        ctx.globalAlpha = opacity * (0.12 + 0.28 * flow);
+        const grad = ctx.createRadialGradient(x, y, 0, x, y, radius);
+        grad.addColorStop(0, withAlpha(1));
+        grad.addColorStop(0.45, withAlpha(0.5));
+        grad.addColorStop(1, withAlpha(0));
+        ctx.fillStyle = grad;
+        ctx.beginPath(); ctx.arc(x, y, radius, 0, Math.PI * 2); ctx.fill();
+      } else if (brush === 'spray') {
+        ctx.globalAlpha = opacity * (0.3 + 0.7 * flow);
+        ctx.fillStyle = color;
+        const count = Math.max(3, Math.round(size * 0.85 * (0.3 + 0.7 * flow)));
+        for (let k = 0; k < count; k++) {
+          const a = Math.random() * Math.PI * 2;
+          const d = Math.pow(Math.random(), 0.65) * radius;
+          const dr = 0.35 + Math.random() * Math.max(0.8, size * 0.045);
+          ctx.beginPath(); ctx.arc(x + Math.cos(a) * d, y + Math.sin(a) * d, dr, 0, Math.PI * 2); ctx.fill();
+        }
+      } else if (brush === 'chalk') {
+        ctx.globalAlpha = opacity * flow;
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.rotate(((i * 37) % 90) * Math.PI / 180);
+        ctx.drawImage(chalkStamp(color), -radius, -radius, size, size);
+        ctx.restore();
+      } else { // calligraphy: 45-degree flat nib gives thick/thin strokes
+        ctx.globalAlpha = opacity;
+        ctx.fillStyle = color;
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.rotate(-Math.PI / 4);
+        ctx.beginPath();
+        ctx.ellipse(0, 0, Math.max(1, size * 0.7), Math.max(0.8, size * 0.2), 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+    }
+    ctx.restore();
+  }
+  function updateBrushPreview() {
+    const pv = $('brushPreview');
+    if (!pv) return;
+    const pc = pv.getContext('2d');
+    pc.clearRect(0, 0, pv.width, pv.height);
+    paintSegment(pc, 9, pv.height / 2, pv.width - 9, pv.height / 2, {
+      size: clamp(state.brushSize * 0.45, 6, 24),
+      color: state.color, opacity: 1, flow: state.brushFlow, eraser: false
+    });
   }
 
   function floodFill(layer, startX, startY, fillHex) {
@@ -905,7 +1055,7 @@
     pushUndo();
     state.drawing = true;
     state.lastPos = pos;
-    drawDot(activeLayer().ctx, pos.x, pos.y);
+    paintSegment(activeLayer().ctx, pos.x, pos.y, pos.x, pos.y);
     try { overlay.setPointerCapture?.(e.pointerId); } catch (_) {}
   }
 
@@ -958,7 +1108,7 @@
       return;
     }
     const ctx = activeLayer().ctx;
-    drawLine(ctx, state.lastPos.x, state.lastPos.y, pos.x, pos.y);
+    paintSegment(ctx, state.lastPos.x, state.lastPos.y, pos.x, pos.y);
     state.lastPos = pos;
   }
 
@@ -1470,6 +1620,8 @@
     document.querySelectorAll('[data-tool]').forEach(btn => {
       btn.addEventListener('click', () => setTool(btn.dataset.tool));
     });
+    on('brushType', 'change', (e) => setBrushType(e.target.value));
+    on('brushFlow', 'input', (e) => setBrushFlow(e.target.value));
     on('brushSize', 'input', (e) => setBrushSize(e.target.value));
     on('brushOpacity', 'input', (e) => setBrushOpacity(e.target.value));
     on('colorPicker', 'input', (e) => setColor(e.target.value));
@@ -1665,6 +1817,11 @@
       if (key === 't') { setTool('text'); return; }
       if (key === 's') { setTool('select'); return; }
       if (key === 'v' || key === 'h') { setTool('pan'); return; }
+      if (/^[1-6]$/.test(e.key)) {
+        setBrushType(BRUSH_IDS[+e.key - 1]);
+        if (state.tool !== 'brush' && state.tool !== 'eraser') setTool('brush');
+        return;
+      }
       if (e.key === '[') { setBrushSize(state.brushSize - 1); return; }
       if (e.key === ']') { setBrushSize(state.brushSize + 1); return; }
       if (key === 'n' && state.mode === 'animation') { addFrame(false); return; }
@@ -1714,6 +1871,8 @@
     state.activeLayerId = state.frames[0].layers[1].id; // Layer 1
 
     // tool defaults
+    setBrushType('round');
+    setBrushFlow(100);
     setBrushSize(10);
     setBrushOpacity(100);
     setColor('#ff6b6b');
