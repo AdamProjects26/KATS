@@ -2,7 +2,7 @@
 (() => {
   'use strict';
   // Derive site root from this script's own URL (<root>/assets/feedback.js)
-  const ROOT = document.currentScript
+  const ROOT = (document.currentScript && document.currentScript.src)
     ? new URL('../', document.currentScript.src).pathname
     : './';
   const KAT_ART_URL = '#kat-home';
@@ -41,7 +41,7 @@
     wrap.setAttribute('aria-hidden', 'true');
     wrap.innerHTML = `
       <div class="kat-modal-card" role="dialog" aria-modal="true" aria-labelledby="katBetaTitle">
-        <img class="kat-beta-logo" src="${ROOT}assets/banner.webp" alt="KATS cat logo">
+        <img class="kat-beta-logo" src="${ROOT}banner.webp" alt="KATS cat logo">
         <div class="kat-beta-head">
           <span class="kat-beta-badge">BETA</span>
           <h2 id="katBetaTitle">KAT ART</h2>
