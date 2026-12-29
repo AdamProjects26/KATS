@@ -1,12 +1,11 @@
 /* KATS + KAT ART — Beta popout */
 (() => {
   'use strict';
-  const isStudio = /\/kat-art\//.test(location.pathname);
   // Derive site root from this script's own URL (<root>/assets/feedback.js)
   const ROOT = document.currentScript
     ? new URL('../', document.currentScript.src).pathname
     : './';
-  const KAT_ART_URL = ROOT + 'kat-art/home/';
+  const KAT_ART_URL = '#kat-home';
 
   const STYLE = `
   .kat-modal{position:fixed;inset:0;z-index:300;display:none;align-items:center;justify-content:center;padding:16px;background:rgba(15,10,20,0.68);backdrop-filter:blur(4px)}
@@ -52,16 +51,12 @@
       </div>`;
     document.body.appendChild(wrap);
     wrap.addEventListener('click', (e) => { if (e.target === wrap) closeBeta(); });
-
-    if (isStudio && !$('katBetaFab')) {
-      const fab = document.createElement('button');
-      fab.id = 'katBetaFab';
-      fab.className = 'kat-beta-fab';
-      fab.innerHTML = 'KAT ART <span>BETA</span>';
-      fab.title = 'KAT ART Beta';
-      fab.addEventListener('click', openBeta);
-      document.body.appendChild(fab);
-    }
+    $('katBetaOk').addEventListener('click', (e) => {
+      e.preventDefault();
+      closeBeta();
+      if (window.KATSApp) window.KATSApp.openView('kat-home');
+      else location.hash = KAT_ART_URL;
+    });
   }
 
   function openBeta() {
